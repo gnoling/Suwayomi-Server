@@ -65,6 +65,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -73,9 +74,6 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
     protected ArrayList<View> mDisappearingChildren;
 
     protected OnHierarchyChangeListener mOnHierarchyChangeListener;
-
-    // Suwayomi: children added through addView, see addView(View, int, LayoutParams)
-    private final ArrayList<View> mCompatChildren = new ArrayList<>();
 
     // The last child of this ViewGroup which held focus within the current cluster
     View mFocusedInCluster;
@@ -162,6 +160,10 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
     Paint mCachePaint;
 
     int mChildUnhandledKeyListeners = 0;
+
+    // Only the parent/child bookkeeping is implemented, nothing gets measured, laid out or drawn
+    private final List<View> mCompatChildren = new CopyOnWriteArrayList<>();
+    private OnHierarchyChangeListener mCompatOnHierarchyChangeListener;
 
     public ViewGroup(Context context) {
         this(context, null);
@@ -566,7 +568,8 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        throw new RuntimeException("Stub!");
+        // children have no position, so the event can only be meant for this view
+        return super.dispatchTouchEvent(ev);
     }
 
     public ArrayList<View> buildTouchDispatchChildList() {
@@ -936,7 +939,6 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
     }
 
     public void addView(View child, int index, LayoutParams params) {
-        // Suwayomi: minimal hierarchy tracking so extensions can host views (no layout or drawing)
         if (child.mParent != null) {
             throw new IllegalStateException("The specified child already has a parent. "
                     + "You must call removeView() on the child's parent first.");
@@ -951,8 +953,8 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
         }
         child.mParent = this;
         onViewAdded(child);
-        if (mOnHierarchyChangeListener != null) {
-            mOnHierarchyChangeListener.onChildViewAdded(this, child);
+        if (mCompatOnHierarchyChangeListener != null) {
+            mCompatOnHierarchyChangeListener.onChildViewAdded(this, child);
         }
     }
 
@@ -972,7 +974,7 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
     }
 
     public void setOnHierarchyChangeListener(OnHierarchyChangeListener listener) {
-        mOnHierarchyChangeListener = listener;
+        mCompatOnHierarchyChangeListener = listener;
     }
 
     void dispatchViewAdded(View child) {
@@ -1025,9 +1027,13 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
 
     @Override
     public void removeView(View view) {
-        int index = mCompatChildren.indexOf(view);
-        if (index >= 0) {
-            removeViewAt(index);
+        if (!mCompatChildren.remove(view)) {
+            return;
+        }
+        view.mParent = null;
+        onViewRemoved(view);
+        if (mCompatOnHierarchyChangeListener != null) {
+            mCompatOnHierarchyChangeListener.onChildViewRemoved(this, view);
         }
     }
 
@@ -1043,8 +1049,8 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
         View child = mCompatChildren.remove(index);
         child.mParent = null;
         onViewRemoved(child);
-        if (mOnHierarchyChangeListener != null) {
-            mOnHierarchyChangeListener.onChildViewRemoved(this, child);
+        if (mCompatOnHierarchyChangeListener != null) {
+            mCompatOnHierarchyChangeListener.onChildViewRemoved(this, child);
         }
     }
 
@@ -1061,8 +1067,8 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
     }
 
     public void removeAllViews() {
-        for (int i = mCompatChildren.size() - 1; i >= 0; i--) {
-            removeViewAt(i);
+        for (View child : mCompatChildren) {
+            removeView(child);
         }
     }
 

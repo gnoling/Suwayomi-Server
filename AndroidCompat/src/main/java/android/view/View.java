@@ -2953,7 +2953,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
     }
 
     public boolean dispatchTouchEvent(MotionEvent event) {
-        throw new RuntimeException("Stub!");
+        return onTouchEvent(event);
     }
 
     boolean isAccessibilityFocusedViewOrHost() {
