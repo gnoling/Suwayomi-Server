@@ -26,7 +26,6 @@ import android.database.DatabaseErrorHandler;
 import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
-import android.hardware.display.DisplayManager;
 import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.*;
@@ -83,7 +82,8 @@ public class CustomContext extends Context {
     {
         serviceMap.put(Context.CONNECTIVITY_SERVICE, ConnectivityManager.INSTANCE);
         serviceMap.put(Context.POWER_SERVICE, PowerManager.INSTANCE);
-        serviceMap.put(Context.DISPLAY_SERVICE, DisplayManager.INSTANCE);
+        // Replaces android.hardware.display.DisplayManager in extensions, see BytecodeEditor
+        serviceMap.put(Context.DISPLAY_SERVICE, xyz.nulldev.androidcompat.replace.android.hardware.display.DisplayManager.INSTANCE);
     }
 
     @Override

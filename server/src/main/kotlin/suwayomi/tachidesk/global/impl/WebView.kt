@@ -17,6 +17,7 @@ import org.cef.handler.CefLoadHandler
 import org.cef.handler.CefLoadHandlerAdapter
 import suwayomi.tachidesk.manga.impl.update.Websocket
 import xyz.nulldev.androidcompat.webkit.CefHelper
+import xyz.nulldev.androidcompat.webkit.KcefWebSettings
 import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.uuid.Uuid
@@ -222,12 +223,15 @@ object WebView : Websocket<String>() {
     ) : CefLifeSpanHandlerAdapter() {
         override fun onAfterCreated(browser: CefBrowser) {
             val ua = System.getProperty("http.agent")
-            logger.debug { "Setting user agent $ua" }
-            val args = """
-            {
-                "userAgent": ${Json.encodeToString(ua)}
+            // Client hints and navigator.platform have to agree with the User-Agent, or bot checks fail
+            val args = KcefWebSettings.userAgentOverrideArgs(ua).toString()
+            logger.debug { "Setting user agent override $args" }
+            if (KcefWebSettings.isMobileUserAgent(ua)) {
+                browser.devToolsClient.executeDevToolsMethod(
+                    "Emulation.setTouchEmulationEnabled",
+                    """{"enabled":true,"maxTouchPoints":5}""",
+                )
             }
-            """
             browser.devToolsClient.executeDevToolsMethod("Emulation.setUserAgentOverride", args).whenComplete { res, ex ->
                 if (ex != null) {
                     logger.error(ex) { "Failed to set user agent" }

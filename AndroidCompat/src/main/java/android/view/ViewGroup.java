@@ -926,7 +926,7 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
     }
 
     public void addView(View child, int index) {
-        addView(child, index, generateDefaultLayoutParams());
+        addView(child, index, child.mLayoutParams);
     }
 
     public void addView(View child, int width, int height) {
@@ -942,6 +942,9 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
         if (child.mParent != null) {
             throw new IllegalStateException("The specified child already has a parent. "
                     + "You must call removeView() on the child's parent first.");
+        }
+        if (params != null) {
+            child.mLayoutParams = params;
         }
         if (index < 0 || index > mCompatChildren.size()) {
             mCompatChildren.add(child);
@@ -1043,7 +1046,12 @@ public abstract class ViewGroup extends View implements ViewParent, ViewManager 
     }
 
     public void removeViewAt(int index) {
-        throw new RuntimeException("Stub!");
+        View child = mCompatChildren.remove(index);
+        child.mParent = null;
+        onViewRemoved(child);
+        if (mCompatOnHierarchyChangeListener != null) {
+            mCompatOnHierarchyChangeListener.onChildViewRemoved(this, child);
+        }
     }
 
     public void removeViews(int start, int count) {
